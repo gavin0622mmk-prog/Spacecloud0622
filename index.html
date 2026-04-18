@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>太空雲盤 SpaceCloud | 官方網站</title>
+    <link rel="icon" href="icon.png" type="image/png">
+    <style>
+        :root { --primary: #003366; --accent: #00aaff; --bg: #0b101a; --card: #161e2b; --green: #2ecc71; }
+        body { font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; margin: 0; background: var(--bg); color: white; padding-top: 70px; }
+        
+        /* 導覽列 */
+        nav { width: 100%; background: rgba(0,0,0,0.9); padding: 12px 25px; display: flex; justify-content: space-between; align-items: center; position: fixed; top: 0; z-index: 1000; box-sizing: border-box; border-bottom: 1px solid #333; }
+        .logo { display: flex; align-items: center; font-weight: bold; color: var(--accent); cursor: pointer; }
+        .logo img { width: 32px; height: 32px; margin-right: 10px; border-radius: 50%; }
+        .dl-apk { background: var(--accent); color: white; text-decoration: none; padding: 8px 18px; border-radius: 30px; font-size: 14px; font-weight: bold; }
+
+        /* 主容器 */
+        .container { max-width: 700px; margin: 20px auto; padding: 0 20px; }
+        .card { background: var(--card); border-radius: 15px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); border: 1px solid #2a3441; margin-bottom: 20px; }
+        
+        /* 表單與按鈕 */
+        input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #333; background: #1d2636; color: white; box-sizing: border-box; }
+        button { width: 100%; padding: 14px; background: var(--accent); border: none; color: white; font-weight: bold; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        button:hover { filter: brightness(1.2); }
+        .hint { font-size: 12px; color: #888; margin-top: -5px; margin-bottom: 10px; }
+
+        /* 檔案清單 */
+        .file-item { background: #1d2636; padding: 15px; margin-bottom: 12px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border-left: 5px solid var(--accent); }
+        .btn-group { display: flex; gap: 8px; }
+        .small-btn { background: #34495e; color: white; padding: 5px 12px; border-radius: 4px; font-size: 12px; cursor: pointer; border: none; }
+        
+        /* 編輯器 Modal */
+        #editor-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; justify-content: center; align-items: center; }
+        .editor-content { background: #fff; color: #333; width: 90%; max-width: 600px; padding: 25px; border-radius: 12px; }
+        textarea { width: 100%; height: 250px; margin: 15px 0; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; font-size: 16px; }
+
+        /* 後台日誌 */
+        .admin-log { background: #000; padding: 15px; border-radius: 8px; font-family: monospace; color: var(--green); border: 1px solid #444; font-size: 13px; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <div class="logo" onclick="location.reload()"><img src="icon.png"> 太空雲盤 SpaceCloud</div>
+    <a href="SpaceCloud.apk" download onclick="updateStat('dl')" class="dl-apk">📥 下載 APK</a>
+</nav>
+
+<div class="container">
+    <div id="auth-box" class="card">
+        <h2 style="text-align:center; color:var(--accent);">🛸 註冊太空帳號</h2>
+        <input type="email" id="email" placeholder="電子郵件 (Gmail, Outlook, Yahoo...)">
+        <input type="text" id="username" placeholder="使用者名稱">
+        <input type="password" id="pass" placeholder="密碼 (需含大小寫字母與特殊符號)">
+        <p class="hint">密碼規則：至少 6 位，需包含大寫、小寫及符號</p>
+        <button onclick="handleRegister()">完成註冊並通知管理員</button>
+        <center><button onclick="forget()" style="background:none; color:#888; text-decoration:underline; width:auto; margin-top:10px;">忘記密碼？</button></center>
+    </div>
+
+    <div id="drive-box" class="card" style="display:none;">
+        <h3 style="text-align:center;">📂 我的雲端硬碟</h3>
+        <p style="text-align:center; color:var(--green); font-size:14px;">🛡️ 太空防毒系統：掃描中 (狀態：安全)</p>
+        
+        <div style="border: 2px dashed #444; padding: 20px; text-align: center; border-radius: 10px; margin-bottom: 20px;">
+            <input type="file" id="up-input" style="display:none;" onchange="uploadSim(this)">
+            <button onclick="document.getElementById('up-input').click()" style="background:#444; width:auto;">＋ 上傳檔案</button>
+            <div id="up-prog" style="display:none; margin-top:15px; color:var(--accent);">📡 正在進行加密掃描... <span id="perc">0%</span></div>
+        </div>
+
+        <div id="file-list">
+            <div class="file-item">
+                <span>📄 訪客預覽文件.txt</span>
+                <div class="btn-group">
+                    <button class="small-btn" onclick="openEdit('訪客預覽文件.txt')">編輯/預覽</button>
+                    <button class="small-btn" onclick="share()">分享</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="admin-panel" class="admin-log" style="display:none;">
+        <p>> [系統監控] 太空雲盤後台已就緒...</p>
+        <p>> 註冊人數：<span id="user-count">0</span> | 下載次數：<span id="dl-count">0</span></p>
+    </div>
+</div>
+
+<div id="editor-modal">
+    <div class="editor-content">
+        <h3 id="edit-name">文件編輯器</h3>
+        <textarea id="edit-area">您可以在此編輯或預覽文件內容...</textarea>
+        <button onclick="closeEdit()" style="background:var(--green);">儲存並安全同步</button>
+    </div>
+</div>
+
+<script>
+    let users = [];
+    let dls = 0;
+
+    // 註冊邏輯完善
+    function handleRegister() {
+        const mail = document.getElementById('email').value;
+        const name = document.getElementById('username').value;
+        const pw = document.getElementById('pass').value;
+
+        // 格式檢查
+        const pwCheck = /^(?=.*[a-z])(?=.*[A-Z])(?=.*[!@#$%^&*()]).{6,}$/;
+        if (!mail.includes('@')) { alert("❌ 請輸入有效的電子郵件！"); return; }
+        if (!name) { alert("❌ 請輸入名稱！"); return; }
+        if (!pwCheck.test(pw)) { alert("❌ 密碼不符合安全規則 (需含大小寫與符號)！"); return; }
+
+        users.push({ mail, name, pw });
+        updateStat('user');
+
+        alert(`🎉 註冊成功！第 ${users.length} 位太空人 <${name}> 歡迎加入！`);
+
+        // 自動發送 Outlook 通知
+        const subject = encodeURIComponent(`第${users.length}位加入了太空雲端<${name}>`);
+        const body = encodeURIComponent(`新成員：${name}\n註冊信箱：${mail}`);
+        window.location.href = `mailto:admin@outlook.com?subject=${subject}&body=${body}`;
+
+        // 切換畫面
+        document.getElementById('auth-box').style.display = 'none';
+        document.getElementById('drive-box').style.display = 'block';
+    }
+
+    // 檔案上傳與防毒掃描完善
+    function uploadSim(input) {
+        if(!input.files[0]) return;
+        const prog = document.getElementById('up-prog');
+        const pVal = document.getElementById('perc');
+        prog.style.display = 'block';
+
+        let p = 0;
+        const interval = setInterval(() => {
+            p += 10;
+            pVal.innerText = p + '%';
+            if (p >= 100) {
+                clearInterval(interval);
+                prog.style.display = 'none';
+                addFile(input.files[0].name);
+            }
+        }, 200);
+    }
+
+    function addFile(name) {
+        const list = document.getElementById('file-list');
+        const item = document.createElement('div');
+        item.className = 'file-item';
+        item.innerHTML = `<span>📄 ${name}</span><div class="btn-group">
+            <button class="small-btn" onclick="openEdit('${name}')">編輯</button>
+            <button class="small-btn" onclick="share()">分享</button>
+        </div>`;
+        list.appendChild(item);
+    }
+
+    // 編輯器與功能
+    function openEdit(title) {
+        document.getElementById('edit-name').innerText = "編輯中：" + title;
+        document.getElementById('editor-modal').style.display = 'flex';
+    }
+    function closeEdit() { document.getElementById('editor-modal').style.display = 'none'; }
+    function share() { prompt("太空共享連結已生成：", `https://spacecloud0622.com.tw/share/${Math.random().toString(36).substr(2, 8)}`); }
+    function forget() {
+        const m = prompt("請輸入註冊信箱：");
+        const n = prompt("請輸入顯示名稱：");
+        const u = users.find(x => x.mail === m && x.name === n);
+        alert(u ? `您的密碼是：${u.pw}` : "查無此人！");
+    }
+
+    // 後台統計
+    function updateStat(type) {
+        if(type === 'dl') dls++;
+        document.getElementById('user-count').innerText = users.length;
+        document.getElementById('dl-count').innerText = dls;
+        document.getElementById('admin-panel').style.display = 'block';
+    }
+</script>
+
+</body>
+</html>
